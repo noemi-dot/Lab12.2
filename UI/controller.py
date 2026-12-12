@@ -1,6 +1,7 @@
 import flet as ft
 from UI.view import View
 from model.model import Model
+import time
 
 
 class Controller:
@@ -60,4 +61,50 @@ class Controller:
 
     """Implementare la parte di ricerca del cammino minimo"""
     # TODO
+    def handle_cammino_minimo(self, e):
+        """Callback per il pulsante 'Cammino Minimo'."""
+        if getattr(self._model, "G", None) is None or self._model.G.number_of_nodes() == 0:
+            self._view.show_alert("Crea prima il grafo.")
+            return
 
+        try:
+            soglia = float(self._view.txt_soglia.value)
+        except (ValueError, TypeError):
+            self._view.show_alert("Inserisci un numero valido per la soglia.")
+            return
+
+        min_p, max_p = self._model.get_edges_weight_min_max()
+        if soglia < min_p or soglia > max_p:
+            self._view.show_alert(f"Soglia fuori range ({min_p:.2f}-{max_p:.2f})")
+            return
+
+        # Test Metodo 1: Ricorsivo
+        t0 = time.perf_counter()
+        archi_ric = self._model.get_cammino_minimo_ricorsivo(soglia)
+        t1 = time.perf_counter()
+
+        # Test Metodo 2: NetworkX
+        t2 = time.perf_counter()
+        archi_nx = self._model.get_cammino_minimo_nx(soglia)
+        t3 = time.perf_counter()
+
+        print(f"Tempo Ricorsione: {(t1 - t0) * 1000:.3f} ms | Archi trovati: {len(archi_ric)}")
+        print(f"Tempo NetworkX:   {(t3 - t2) * 1000:.3f} ms | Archi trovati: {len(archi_nx)}")
+
+        self._view.lista_visualizzazione_3.controls.clear()
+
+        if not archi_ric:
+            self._view.lista_visualizzazione_3.controls.append(
+                ft.Text("Nessun cammino valido trovato con i vincoli richiesti ([]).")
+            )
+        else:
+            costo_totale = sum(peso for _, _, peso in archi_ric)
+            self._view.lista_visualizzazione_3.controls.append(
+                ft.Text(f"Cammino minimo trovato (Peso totale: {costo_totale:.2f}):", weight=ft.FontWeight.BOLD)
+            )
+            for u, v, peso in archi_ric:
+                self._view.lista_visualizzazione_3.controls.append(
+                    ft.Text(f"{u}  -->  {v}  [Peso: {peso:.2f}]")
+                )
+
+        self._view.page.update()
